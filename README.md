@@ -1,6 +1,11 @@
-# Weekly Sales Forecasting | Python
+# Weekly Sales Forecasts | What did I know on Sunday?
+
+Only 6.4% of eventual delivered value had arrived by the Sunday of purchase. I rebuilt the forecast to see what I could use at that point. [See the timing experiment](#my-walkthrough).
+## First test using final delivery status
 
 Could I improve on a four-week average? Across 12 test weeks, a linear regression missed weekly sales by R$32,879 on average. The four-week average missed by R$42,644. That works out to about **23% lower mean absolute error** on this particular test.
+
+[How I would explain this in an interview](#my-walkthrough)
 
 ![Weekly sales forecast error fell by 23%](results.svg)
 
@@ -32,3 +37,22 @@ python3 sales_forecast.py
 I adapted the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) by filtering and aggregating the original tables. This educational project and its derived data are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
 [More projects by Pouyan Rezania](https://github.com/pouyanrezania)
+
+## My walkthrough
+
+The hardest part was deciding when a sale became visible. In my original test I used orders that eventually arrived. But if I'm planning next week on Sunday night, many of those deliveries haven't happened yet.
+
+I went back to the timestamps in [snapshot.py](snapshot.py). For each purchase week I calculated the full item value, how much had already arrived by Sunday night, and how much would eventually arrive. Only 6.4% of eventual delivered value had arrived within its purchase week. The raw file is a final export, so I assume item prices were known when orders were placed.
+
+For this second test I kept the target fixed at gross item value ordered next week, before cancellations. I used 86 weeks, moved forward one Sunday at a time and tested the final 12. All inputs came from previous weeks. I included eventual delivery as a hindsight comparison only.
+
+| Input for the next forecast | Mean absolute error |
+| --- | ---: |
+| Four-week average of orders | R$42,721 |
+| Regression using earlier orders | R$32,693 |
+| Regression using deliveries completed within each purchase week | R$55,152 |
+| Eventual deliveries, available only in hindsight | R$33,309 |
+
+I'd use the order-based regression for this question. Its error was about 23.5% below the moving average. On the last Sunday it still overshot by about R$113,000. I'd investigate the data cutoff before changing a sales plan.
+
+Run `python3 snapshot.py` to use the [saved weekly inputs](snapshots.csv), or add the Olist ZIP path to rebuild them. [Check all 12 predictions](comparison.csv). The earlier analysis above targets sales from delivered orders, so its amounts differ.

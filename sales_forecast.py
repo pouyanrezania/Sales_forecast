@@ -43,6 +43,7 @@ history = pd.DataFrame(
     }
 ).dropna()
 rows = []
+# Move ahead one week and fit again.
 for week in history.index[-12:]:
     train = history.loc[history.index < week]
     x = ["previous", "mean4"]
