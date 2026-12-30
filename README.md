@@ -1,13 +1,13 @@
 # Weekly Sales Forecasts | What did I know on Sunday?
 
-**[Project and Code Explain Step by Step](project%20and%20code%20explain%20step%20by%20step.md)**
+**[Step by Step](step%20by%20step.md)**
 
 Only 6.4% of eventual delivered value had arrived by the Sunday of purchase. I rebuilt the forecast to see what I could use at that point. [See the timing experiment](#my-walkthrough).
 ## First test using final delivery status
 
 Could I improve on a four-week average? Across 12 test weeks, a linear regression missed weekly sales by R$32,879 on average. The four-week average missed by R$42,644. That works out to about **23% lower mean absolute error** on this particular test.
 
-[Project workflow](project%20and%20code%20explain%20step%20by%20step.md)
+[Step by Step](step%20by%20step.md)
 
 ![Weekly sales forecast error fell by 23%](results.svg)
 
