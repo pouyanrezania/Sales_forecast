@@ -1,0 +1,29 @@
+name: Validate weekly forecast
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m compileall -q sales_forecast.py snapshot.py
+      - run: python snapshot.py
+      - name: Check walk-forward outputs
+        run: |
+          python - <<'PY'
+          import pandas as pd
+          from sklearn.metrics import mean_absolute_error
+          x = pd.read_csv('comparison.csv')
+          assert len(x) == 12
+          assert not x.isna().any().any()
+          baseline = mean_absolute_error(x.actual, x.average)
+          model = mean_absolute_error(x.actual, x.gross_lags)
+          assert model < baseline, (model, baseline)
+          print('Forecast check passed', round(model, 2), round(baseline, 2))
+          PY
