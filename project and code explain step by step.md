@@ -12,12 +12,21 @@ I shifted lagged features before predicting so a week could not use its own sale
 
 ## Project workflow
 
-1. Define the question and identify the required source fields.
-2. Inspect and prepare the data, including missing values, keys, and time fields.
-3. Build the relevant features, summaries, or model inputs.
-4. Compare methods or validate the outputs against a suitable reference.
-5. Review results, limitations, and possible sources of error.
-6. Save the outputs and document how the analysis can be reproduced.
+1. Read Olist order and item data, joining on `order_id` so each item price contributes once.
+2. Restrict the first experiment to eventually delivered orders and aggregate item value by Sunday-ending purchase week.
+3. Build `previous` and `mean4` using shifted sales so the target week is excluded from its predictors.
+4. For each of the final 12 weeks, refit the regression on earlier weeks and make one forecast.
+5. Compare regression MAE with the four-week-average baseline using the same weeks.
+6. Use `snapshot.py` to check how much value was actually known by each Sunday; report the hindsight limitation.
+
+## Key code decisions
+
+- `validate="one_to_many"`: One order can contain several items. This check catches a join structure that would unexpectedly multiply item rows.
+- `sales.shift(1).rolling(4).mean()`: The shift comes before the rolling mean, so the four-week feature does not include the week being forecast.
+- `history.index[-12:]`: The final 12 observed weeks are used for sequential backtesting rather than mixing dates randomly.
+- `history.index < week`: Only earlier weeks are allowed into the regression fit for this prediction.
+- `mean_absolute_error`: MAE expresses average absolute weekly error in the same units as sales.
+- `data["known"]`: The snapshot calculation separates amounts delivered by the week cutoff from eventual delivery totals.
 
 ## Main source file: `sales_forecast.py`
 
@@ -32,7 +41,7 @@ The table follows the actual file **line by line**, including imports, comments 
 | 5 | `import zipfile` | Imports zipfile for the data-processing or program operations used below. |
 | 6 | `import pandas as pd` | Imports pandas as pd for the data-processing or program operations used below. |
 | 7 | `from sklearn.linear_model import LinearRegression` | Imports LinearRegression from sklearn.linear_model so this script can use those functions or models. |
-| 8 | `from sklearn.metrics import mean_absolute_error` | Imports mean_absolute_error from sklearn.metrics so this script can use those functions or models. |
+| 8 | `from sklearn.metrics import mean_absolute_error` | MAE expresses average absolute weekly error in the same units as sales. |
 | 9 | ` ` | Blank line separating logical steps for readability. |
 | 10 | `root = Path(__file__).resolve().parent` | Assigns the expression Path(__file__).resolve().parent to root; this prepares a value used by the next analysis step. |
 | 11 | ` ` | Blank line separating logical steps for readability. |
@@ -47,7 +56,7 @@ The table follows the actual file **line by line**, including imports, comments 
 | 20 | `            z.open("olist_order_items_dataset.csv"), usecols=["order_id", "price"]` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 21 | `        )` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 22 | `    # Count the value of items once, even when an order has multiple items.` | Documents the reason for the next operation:  |
-| 23 | `    sales = orders.merge(items, on="order_id", validate="one_to_many")` | Joins related records and saves them in sales; join keys and cardinality matter to avoid duplicated counts. |
+| 23 | `    sales = orders.merge(items, on="order_id", validate="one_to_many")` | One order can contain several items. This check catches a join structure that would unexpectedly multiply item rows. |
 | 24 | `    sales = sales[sales.order_status == "delivered"].copy()` | Assigns the expression sales[sales.order_status == "delivered"].copy() to sales; this prepares a value used by the next analysis step. |
 | 25 | `    sales["day"] = pd.to_datetime(sales.order_purchase_timestamp)` | Creates or updates column "day" in sales using pd.to_datetime(sales.order_purchase_timestamp). |
 | 26 | `    weekly = sales.resample("W-SUN", on="day").price.sum()` | Assigns the expression sales.resample("W-SUN", on="day").price.sum() to weekly; this prepares a value used by the next analysis step. |
@@ -66,13 +75,13 @@ The table follows the actual file **line by line**, including imports, comments 
 | 39 | `    {` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 40 | `        "sales": sales,` | Specifies a named input field, output column, option, or text value used by the surrounding statement. |
 | 41 | `        "previous": sales.shift(1),` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
-| 42 | `        "mean4": sales.shift(1).rolling(4).mean(),` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
+| 42 | `        "mean4": sales.shift(1).rolling(4).mean(),` | The shift comes before the rolling mean, so the four-week feature does not include the week being forecast. |
 | 43 | `    }` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 44 | `).dropna()` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 45 | `rows = []` | Assigns the expression [] to rows; this prepares a value used by the next analysis step. |
 | 46 | `# Move ahead one week and fit again.` | Documents the reason for the next operation:  |
-| 47 | `for week in history.index[-12:]:` | Loops over history.index[-12:], assigning each item to week so the same operation runs for every item. |
-| 48 | `    train = history.loc[history.index &lt; week]` | Assigns the expression history.loc[history.index < week] to train; this prepares a value used by the next analysis step. |
+| 47 | `for week in history.index[-12:]:` | The final 12 observed weeks are used for sequential backtesting rather than mixing dates randomly. |
+| 48 | `    train = history.loc[history.index &lt; week]` | Only earlier weeks are allowed into the regression fit for this prediction. |
 | 49 | `    x = ["previous", "mean4"]` | Assigns the expression ["previous", "mean4"] to x; this prepares a value used by the next analysis step. |
 | 50 | `    model = LinearRegression().fit(train[x], train.sales)` | Assigns the expression LinearRegression().fit(train[x], train.sales) to model; this prepares a value used by the next analysis step. |
 | 51 | `    prediction = model.predict(history.loc[[week], x])[0]` | Generates model predictions and stores them in prediction for evaluation. |
@@ -82,7 +91,7 @@ The table follows the actual file **line by line**, including imports, comments 
 | 55 | `)` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
 | 56 | `result.to_csv(root / "forecast.csv", index=False, float_format="%.2f")` | Exports the result results to CSV so they can be reviewed independently of the code. |
 | 57 | `for name in ["four_week_average", "regression"]:` | Loops over ["four_week_average", "regression"], assigning each item to name so the same operation runs for every item. |
-| 58 | `    print(name, round(mean_absolute_error(result.actual, result[name]), 2))` | Prints a check or result so I can inspect what the run produced. |
+| 58 | `    print(name, round(mean_absolute_error(result.actual, result[name]), 2))` | MAE expresses average absolute weekly error in the same units as sales. |
 | 59 | `print(` | Prints a check or result so I can inspect what the run produced. |
 | 60 | `    "Weeks:",` | Specifies a named input field, output column, option, or text value used by the surrounding statement. |
 | 61 | `    len(sales),` | Closes or separates the multiline expression begun above; it does not run a separate analysis step. |
@@ -107,7 +116,7 @@ This file contributes to data preparation, calculation, validation, or reporting
 | 5 | `import sys` | Imports a Python library or helper used for data loading, calculation, modeling, or exporting. |
 | 6 | `import pandas as pd` | Imports a Python library or helper used for data loading, calculation, modeling, or exporting. |
 | 7 | `from sklearn.linear_model import LinearRegression` | Imports a Python library or helper used for data loading, calculation, modeling, or exporting. |
-| 8 | `from sklearn.metrics import mean_absolute_error` | Imports a Python library or helper used for data loading, calculation, modeling, or exporting. |
+| 8 | `from sklearn.metrics import mean_absolute_error` | MAE expresses average absolute weekly error in the same units as sales. |
 | 9 | ` ` | Spacing separates the next logical step. |
 | 10 | `folder = Path(__file__).resolve().parent` | Stores an intermediate value or configuration that the following code uses. |
 | 11 | ` ` | Spacing separates the next logical step. |
@@ -132,7 +141,7 @@ This file contributes to data preparation, calculation, validation, or reporting
 | 30 | `    delivered = pd.to_datetime(data.order_delivered_customer_date)` | Converts dates into a consistent time format for grouping or cutoff checks. |
 | 31 | `    # Stop each week at the start of the next Monday.` | Explains the reason for the next data-processing step. |
 | 32 | `    cutoff = data.day.dt.to_period("W-SUN").dt.end_time` | Converts dates into a consistent time format for grouping or cutoff checks. |
-| 33 | `    data["known"] = data.gross.where(delivered &lt;= cutoff, 0)` | Stores an intermediate value or configuration that the following code uses. |
+| 33 | `    data["known"] = data.gross.where(delivered &lt;= cutoff, 0)` | The snapshot calculation separates amounts delivered by the week cutoff from eventual delivery totals. |
 | 34 | `    data["final"] = data.gross.where(delivered.notna(), 0)` | Handles missing observations explicitly rather than treating missing values as real zeroes. |
 | 35 | `    totals = data.resample("W-SUN", on="day")[["gross", "known", "final"]].sum()` | Aggregates detailed records to the time period or business group needed by the question. |
 | 36 | `    return totals.loc["2017-01-08":"2018-08-26"] / 100` | Sends the prepared data or calculated result back to the calling code. |
@@ -166,7 +175,7 @@ This file contributes to data preparation, calculation, validation, or reporting
 | 64 | `]` | Closes the list, function call, or mapping begun on earlier lines. |
 | 65 | `predictions.to_csv(folder / "comparison.csv", float_format="%.2f")` | Saves results so someone can inspect the output without rerunning every step. |
 | 66 | `for name in predictions.columns[1:]:` | Repeats the same operation for each table, record, model, or reporting group. |
-| 67 | `    print(name, round(mean_absolute_error(predictions.actual, predictions[name]), 2))` | Calculates the evaluation metric used to compare methods. |
+| 67 | `    print(name, round(mean_absolute_error(predictions.actual, predictions[name]), 2))` | MAE expresses average absolute weekly error in the same units as sales. |
 | 68 | `print(` | Continues the surrounding function, data definition, or expression; read it together with adjacent lines. |
 | 69 | `    "Delivered by Sunday as share of eventual value:",` | Adds an argument or field to the multiline expression immediately above. |
 | 70 | `    values.known.sum() / values.final.sum(),` | Adds an argument or field to the multiline expression immediately above. |
