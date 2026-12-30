@@ -1,5 +1,7 @@
 # Weekly Sales Forecasts | What did I know on Sunday?
 
+**[Interview walkthrough + line-by-line explanation of the main Python script](INTERVIEW_CODE_WALKTHROUGH.md)**
+
 Only 6.4% of eventual delivered value had arrived by the Sunday of purchase. I rebuilt the forecast to see what I could use at that point. [See the timing experiment](#my-walkthrough).
 ## First test using final delivery status
 
