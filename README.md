@@ -2,6 +2,8 @@
 
 Could I improve on a four-week average? Across 12 test weeks, a linear regression missed weekly sales by R$32,879 on average. The four-week average missed by R$42,644. That works out to about **23% lower mean absolute error** on this particular test.
 
+![Weekly sales forecast error fell by 23%](results.svg)
+
 ## What I did
 
 I summed item prices by purchase week for orders marked delivered. Each week runs Monday through Sunday. The [86 weekly totals](weekly.csv) exclude shipping.
@@ -28,3 +30,5 @@ python3 sales_forecast.py
 ## Source
 
 I adapted the [Brazilian E-Commerce Public Dataset by Olist](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) by filtering and aggregating the original tables. This educational project and its derived data are shared under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+
+[More projects by Pouyan Rezania](https://github.com/pouyanrezania)
